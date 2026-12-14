@@ -14,3 +14,7 @@ indent_size = 2
 [*.md]
 # Two trailing spaces are a hard line break in Markdown.
 trim_trailing_whitespace = false
+
+[lumos-exporter/**.php]
+# The plugin follows the WordPress coding standards: tabs.
+indent_style = tab
