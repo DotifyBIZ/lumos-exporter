@@ -1,0 +1,23 @@
+{
+    "name": "dotify/lumos-exporter",
+    "description": "WordPress plugin that lets a Lumos site read a WordPress site, to move it to Lumos. Read-only.",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "require": {
+        "php": ">=7.4"
+    },
+    "config": {
+        "platform": {
+            "php": "7.4.33"
+        },
+        "allow-plugins": {
+            "phpstan/extension-installer": true
+        },
+        "sort-packages": true
+    },
+    "require-dev": {
+        "phpstan/extension-installer": "^1.4",
+        "phpstan/phpstan": "^2.4",
+        "szepeviktor/phpstan-wordpress": "^2.0"
+    }
+}

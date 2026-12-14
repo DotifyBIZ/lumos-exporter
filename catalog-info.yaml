@@ -1,0 +1,21 @@
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: lumos-exporter
+  title: Lumos exporter
+  description: >-
+    WordPress plugin, installed on a site that moves to Lumos, that lets the
+    Lumos site read its content, Elementor layouts, media, menus, SEO fields
+    and redirects. Read-only.
+  annotations:
+    github.com/project-slug: DotifyBIZ/lumos-exporter
+    backstage.io/source-location: url:https://github.com/DotifyBIZ/lumos-exporter
+  tags:
+    - php
+    - wordpress
+spec:
+  type: library
+  lifecycle: experimental
+  owner: group:default/1c2b973e-7b63-4f3b-bca4-17c950dfb1b6
+  dependsOn:
+    - component:default/lumos

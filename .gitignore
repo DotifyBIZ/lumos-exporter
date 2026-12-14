@@ -1,0 +1,11 @@
+# Development tools (PHPStan and the WordPress stubs). Never shipped in the plugin.
+/vendor/
+
+# Release zips are built from lumos-exporter/, not committed.
+*.zip
+
+# Editor and OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

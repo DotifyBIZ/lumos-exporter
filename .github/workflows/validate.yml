@@ -1,0 +1,41 @@
+name: Validate
+
+# Pull requests only: Actions minutes are shared, so everything runs in one job.
+on:
+  pull_request:
+    paths-ignore: ['**/*.md', 'catalog-info.yaml', 'LICENSE']
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Lint · PHPStan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      # The oldest PHP the plugin supports, so newer syntax fails the lint.
+      - name: Set up PHP 7.4
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962  # 2.40.0
+        with:
+          php-version: '7.4'
+          coverage: none
+          tools: composer:v2
+
+      - name: Lint
+        run: find lumos-exporter -name '*.php' -print0 | xargs -0 -n1 -P4 php -l
+
+      - name: Validate composer.json
+        run: composer validate --strict
+
+      - name: Install development tools
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: PHPStan
+        run: vendor/bin/phpstan analyse --no-progress
