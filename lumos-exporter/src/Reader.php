@@ -167,6 +167,7 @@ final class Reader {
 				'settings'   => $first( '_elementor_page_settings' ),
 				'type'       => $first( '_elementor_template_type' ),
 				'conditions' => $first( '_elementor_conditions' ),
+				'popup'      => $first( '_elementor_popup_display_settings' ),
 			),
 			'seo'          => $seo,
 			'fields'       => $fields,
