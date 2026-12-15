@@ -29,7 +29,7 @@ counting from 1.
 | Route | Answer |
 |---|---|
 | `manifest` | `site` (name, description, address, language, timezone, permalinks, front, icon, logo, theme), `versions` (exporter, wordpress, php, plugins), `kit` (the active Elementor kit's id), `counts` (entries per post type), `media` |
-| `entries?type=` | id, type, status, slug, parent, order, title, excerpt, content, date, modified, author, address, image, terms, template, language (code, translations), elementor (mode, version, data, settings, type, conditions), seo, fields |
+| `entries?type=` | id, type, status, slug, parent, order, title, excerpt, content, date, modified, author, address, image, terms, template, language (code, translations), elementor (mode, version, data, settings, type, conditions, popup), seo, fields |
 | `terms?taxonomy=` | id, name, slug, parent, description, language |
 | `media` | id, address, file, type, width, height, alt, title, caption, date |
 | `menus` | `locations` (location, name, menu) and `menus` (id, name, slug, items: id, parent, order, title, url, type, object, object_id, target, classes) |
