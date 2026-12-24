@@ -292,6 +292,38 @@ final class Reader {
 		return self::page( $items );
 	}
 
+	/**
+	 * Approved comments in id order, never pingbacks or trackbacks, and never the author's email or address.
+	 *
+	 * @return array{items: list<array<string, mixed>>, more: bool}
+	 */
+	public static function comments( int $page ): array {
+		$found = get_comments(
+			array(
+				'status'   => 'approve',
+				'type__in' => array( 'comment', '' ),
+				'orderby'  => 'comment_ID',
+				'order'    => 'ASC',
+				'number'   => self::PER_PAGE + 1,
+				'offset'   => ( $page - 1 ) * self::PER_PAGE,
+			)
+		);
+		$items = array();
+		foreach ( $found as $comment ) {
+			$items[] = array(
+				'id'      => (int) $comment->comment_ID,
+				'post'    => (int) $comment->comment_post_ID,
+				'parent'  => (int) $comment->comment_parent,
+				'author'  => $comment->comment_author,
+				'url'     => $comment->comment_author_url,
+				'date'    => self::utc( $comment->comment_date_gmt ),
+				'content' => $comment->comment_content,
+			);
+		}
+
+		return self::page( $items );
+	}
+
 	/** @return array<string, mixed> every menu with its items, and the theme locations each fills */
 	public static function menus(): array {
 		$registered = get_registered_nav_menus();
