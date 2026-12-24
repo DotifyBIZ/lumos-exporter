@@ -58,6 +58,10 @@ final class Reader {
 				'icon'        => (int) get_option( 'site_icon' ),
 				'logo'        => (int) get_theme_mod( 'custom_logo' ),
 				'theme'       => get_stylesheet(),
+				'comments'    => array(
+					'open'       => 'open' === get_option( 'default_comment_status' ),
+					'registered' => (bool) get_option( 'comment_registration' ),
+				),
 			),
 			'versions' => array(
 				'exporter'  => Plugin::VERSION,
@@ -163,6 +167,7 @@ final class Reader {
 			'author'       => get_the_author_meta( 'display_name', (int) $post->post_author ),
 			'address'      => get_permalink( $post ),
 			'image'        => (int) get_post_thumbnail_id( $post ),
+			'comments'     => 'open' === $post->comment_status,
 			'terms'        => $terms,
 			'template'     => (string) $first( '_wp_page_template' ),
 			'language'     => self::language( $post ),
