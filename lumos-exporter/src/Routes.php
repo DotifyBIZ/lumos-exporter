@@ -46,6 +46,12 @@ final class Routes {
 			}
 		);
 		self::route(
+			'comments',
+			static function ( \WP_REST_Request $request ) use ( $page ): array {
+				return Reader::comments( $page( $request ) );
+			}
+		);
+		self::route(
 			'menus',
 			static function (): array {
 				return Reader::menus();
