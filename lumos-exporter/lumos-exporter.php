@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Lumos Exporter
  * Description:       Lets a Lumos site read this site's content, Elementor layouts, media, menus, SEO fields and redirects, to move it to Lumos. Read-only.
- * Version:           1.1.0
+ * Version:           1.1.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Dotify
