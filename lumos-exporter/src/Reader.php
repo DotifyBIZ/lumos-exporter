@@ -77,7 +77,13 @@ final class Reader {
 	 * @return list<string>
 	 */
 	public static function types(): array {
-		return array_values( array_diff( get_post_types( array( 'show_ui' => true ) ), array( 'attachment' ) ) );
+		$types = get_post_types( array( 'show_ui' => true ) );
+		// Elementor's templates and kit stay readable while Elementor is switched off: its pages still point at them.
+		if ( get_option( 'elementor_active_kit' ) ) {
+			$types[] = 'elementor_library';
+		}
+
+		return array_values( array_unique( array_diff( $types, array( 'attachment' ) ) ) );
 	}
 
 	/**
