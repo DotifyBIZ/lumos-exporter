@@ -31,7 +31,8 @@ final class Screen {
 			check_admin_referer( self::SLUG );
 			$action = isset( $_POST['lumos_action'] ) ? sanitize_key( wp_unslash( $_POST['lumos_action'] ) ) : '';
 			if ( 'create' === $action ) {
-				$token = Token::create();
+				$days  = isset( $_POST['lumos_days'] ) ? (int) $_POST['lumos_days'] : 1;
+				$token = Token::create( $days );
 			} elseif ( 'revoke' === $action ) {
 				Token::revoke();
 			}

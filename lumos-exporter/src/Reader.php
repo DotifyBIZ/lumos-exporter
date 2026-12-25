@@ -27,7 +27,21 @@ final class Reader {
 		'redirection'              => 'REDIRECTION_VERSION',
 		'polylang'                 => 'POLYLANG_VERSION',
 		'sitepress-multilingual-cms' => 'ICL_SITEPRESS_VERSION',
+		'advanced-custom-fields'   => 'ACF_VERSION',
+		'contact-form-7'           => 'WPCF7_VERSION',
+		'flamingo'                 => 'FLAMINGO_VERSION',
+		'wpforms'                  => 'WPFORMS_VERSION',
+		'woocommerce'              => 'WC_VERSION',
 	);
+
+	/** Post types without an admin screen of their own that hold what a site is made of: field and form definitions, messages. */
+	private const EXTRA_TYPES = array( 'acf-field-group', 'acf-field', 'wpcf7_contact_form', 'wpforms', 'flamingo_inbound' );
+
+	/** Meta sent in its own shape (elementor), or only the editor's bookkeeping: left out of an entry's raw meta. */
+	private const HEAVY_META = array( '_elementor_data', '_elementor_css', '_elementor_element_cache', '_elementor_page_assets', '_elementor_controls_usage', '_edit_lock', '_edit_last' );
+
+	/** Keys of settings that may hold a credential: never sent, at any depth. */
+	private const SECRET = '/pass|secret|token|api_?key|licen[cs]e|auth|salt/i';
 
 	/** @return array<string, mixed> */
 	public static function manifest(): array {
@@ -62,6 +76,19 @@ final class Reader {
 					'open'       => 'open' === get_option( 'default_comment_status' ),
 					'registered' => (bool) get_option( 'comment_registration' ),
 				),
+				'formats'      => array(
+					'date'        => (string) get_option( 'date_format' ),
+					'time'        => (string) get_option( 'time_format' ),
+					'week_starts' => (int) get_option( 'start_of_week' ),
+				),
+				'per_page'     => (int) get_option( 'posts_per_page' ),
+				'indexed'      => '1' === (string) get_option( 'blog_public' ),
+				'sticky'       => array_values( array_map( 'intval', (array) get_option( 'sticky_posts', array() ) ) ),
+				'css'          => wp_get_custom_css(),
+				'registration' => array(
+					'open' => (bool) get_option( 'users_can_register' ),
+					'role' => (string) get_option( 'default_role' ),
+				),
 			),
 			'versions' => array(
 				'exporter'  => Plugin::VERSION,
@@ -72,7 +99,173 @@ final class Reader {
 			'kit'      => (int) get_option( 'elementor_active_kit' ),
 			'counts'   => $counts,
 			'media'    => (int) ( $attachments['inherit'] ?? 0 ) + (int) ( $attachments['private'] ?? 0 ),
+			'users'      => count_users()['total_users'],
+			'types'      => self::described_types(),
+			'taxonomies' => self::taxonomies(),
+			'languages'  => self::languages(),
+			'active'     => self::active_plugins(),
+			'options'    => array(
+				'theme_mods' => self::redact( get_theme_mods() ),
+				'widgets'    => self::redact( self::widgets() ),
+				'seo'        => self::redact(
+					array(
+						'yoast_titles'      => get_option( 'wpseo_titles' ),
+						'yoast_social'      => get_option( 'wpseo_social' ),
+						'rank_math_titles'  => get_option( 'rank-math-options-titles' ),
+						'rank_math_general' => get_option( 'rank-math-options-general' ),
+					)
+				),
+			),
 		);
+	}
+
+	/**
+	 * Each post type read, with its names and the address its entries and archive live at.
+	 *
+	 * @return array<string, array<string, mixed>>
+	 */
+	private static function described_types(): array {
+		$all = array();
+		foreach ( self::types() as $name ) {
+			$type = get_post_type_object( $name );
+			if ( null === $type ) {
+				continue;
+			}
+			$rewrite      = is_array( $type->rewrite ) ? $type->rewrite : array();
+			$base         = isset( $rewrite['slug'] ) ? (string) $rewrite['slug'] : null;
+			$all[ $name ] = array(
+				'label'        => (string) $type->labels->name,
+				'singular'     => (string) $type->labels->singular_name,
+				'public'       => (bool) $type->public,
+				'hierarchical' => (bool) $type->hierarchical,
+				'base'         => $base,
+				'archive'      => true === $type->has_archive ? ( $base ?? $name ) : ( is_string( $type->has_archive ) ? $type->has_archive : null ),
+				'taxonomies'   => get_object_taxonomies( $name ),
+			);
+		}
+
+		return $all;
+	}
+
+	/**
+	 * Each taxonomy with an admin screen, with its names, the types it sorts and the address its archives live at.
+	 *
+	 * @return array<string, array<string, mixed>>
+	 */
+	private static function taxonomies(): array {
+		$all = array();
+		foreach ( get_taxonomies( array( 'show_ui' => true ), 'objects' ) as $name => $taxonomy ) {
+			$rewrite              = is_array( $taxonomy->rewrite ) ? $taxonomy->rewrite : array();
+			$count                = wp_count_terms( array( 'taxonomy' => $name, 'hide_empty' => false ) );
+			$all[ (string) $name ] = array(
+				'label'        => (string) $taxonomy->labels->name,
+				'singular'     => (string) $taxonomy->labels->singular_name,
+				'public'       => (bool) $taxonomy->public,
+				'hierarchical' => (bool) $taxonomy->hierarchical,
+				'types'        => array_values( (array) $taxonomy->object_type ),
+				'base'         => isset( $rewrite['slug'] ) ? (string) $rewrite['slug'] : null,
+				'count'        => is_numeric( $count ) ? (int) $count : 0,
+			);
+		}
+
+		return $all;
+	}
+
+	/**
+	 * The site's languages from Polylang or WPML, the default first named.
+	 *
+	 * @return array{plugin: string|null, default: string|null, list: list<string>}
+	 */
+	private static function languages(): array {
+		if ( function_exists( 'pll_languages_list' ) && function_exists( 'pll_default_language' ) ) {
+			$default = pll_default_language( 'slug' );
+
+			return array(
+				'plugin'  => 'polylang',
+				'default' => is_string( $default ) ? $default : null,
+				'list'    => array_values( array_map( 'strval', (array) pll_languages_list( array( 'fields' => 'slug' ) ) ) ),
+			);
+		}
+		if ( has_filter( 'wpml_active_languages' ) ) {
+			$default = apply_filters( 'wpml_default_language', null );
+
+			return array(
+				'plugin'  => 'wpml',
+				'default' => is_string( $default ) ? $default : null,
+				'list'    => array_map( 'strval', array_keys( (array) apply_filters( 'wpml_active_languages', null, array( 'skip_missing' => 0 ) ) ) ),
+			);
+		}
+
+		return array(
+			'plugin'  => null,
+			'default' => null,
+			'list'    => array(),
+		);
+	}
+
+	/**
+	 * The active plugins with their names and versions, for Lumos to say what it leaves behind.
+	 *
+	 * @return list<array{file: string, name: string, version: string}>
+	 */
+	private static function active_plugins(): array {
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		$installed = get_plugins();
+		$list      = array();
+		foreach ( (array) get_option( 'active_plugins', array() ) as $file ) {
+			$file   = (string) $file;
+			$list[] = array(
+				'file'    => $file,
+				'name'    => (string) ( $installed[ $file ]['Name'] ?? $file ),
+				'version' => (string) ( $installed[ $file ]['Version'] ?? '' ),
+			);
+		}
+
+		return $list;
+	}
+
+	/**
+	 * The classic theme's sidebars and the settings of the widgets in them.
+	 *
+	 * @return array{sidebars: mixed, settings: array<string, mixed>}
+	 */
+	private static function widgets(): array {
+		$sidebars = get_option( 'sidebars_widgets', array() );
+		$settings = array();
+		foreach ( is_array( $sidebars ) ? $sidebars : array() as $ids ) {
+			foreach ( is_array( $ids ) ? $ids : array() as $id ) {
+				$base              = (string) preg_replace( '/-\\d+$/', '', (string) $id );
+				$settings[ $base ] = get_option( 'widget_' . $base );
+			}
+		}
+
+		return array(
+			'sidebars' => $sidebars,
+			'settings' => $settings,
+		);
+	}
+
+	/**
+	 * A setting without the keys that may hold a credential (SECRET), at any depth.
+	 *
+	 * @param mixed $value
+	 * @return mixed
+	 */
+	private static function redact( $value ) {
+		if ( ! is_array( $value ) ) {
+			return $value;
+		}
+		$kept = array();
+		foreach ( $value as $key => $item ) {
+			if ( is_string( $key ) && 1 === preg_match( self::SECRET, $key ) ) {
+				continue;
+			}
+			$kept[ $key ] = self::redact( $item );
+		}
+
+		return $kept;
 	}
 
 	/**
@@ -85,6 +278,11 @@ final class Reader {
 		// Elementor's templates and kit stay readable while Elementor is switched off: its pages still point at them.
 		if ( get_option( 'elementor_active_kit' ) ) {
 			$types[] = 'elementor_library';
+		}
+		foreach ( self::EXTRA_TYPES as $extra ) {
+			if ( post_type_exists( $extra ) ) {
+				$types[] = $extra;
+			}
 		}
 
 		return array_values( array_unique( array_diff( $types, array( 'attachment' ) ) ) );
@@ -122,15 +320,7 @@ final class Reader {
 
 	/** @return array<string, mixed> */
 	private static function entry( \WP_Post $post ): array {
-		$meta = array();
-		foreach ( (array) get_post_meta( $post->ID ) as $key => $values ) {
-			$meta[ (string) $key ] = array_map(
-				static function ( $value ) {
-					return is_string( $value ) ? maybe_unserialize( $value ) : $value;
-				},
-				(array) $values
-			);
-		}
+		$meta  = self::unserialized( (array) get_post_meta( $post->ID ) );
 		$first = static function ( string $key ) use ( $meta ) {
 			return $meta[ $key ][0] ?? null;
 		};
@@ -165,6 +355,9 @@ final class Reader {
 			'date'         => self::utc( $post->post_date_gmt ),
 			'modified'     => self::utc( $post->post_modified_gmt ),
 			'author'       => get_the_author_meta( 'display_name', (int) $post->post_author ),
+			'author_id'    => (int) $post->post_author,
+			'password'     => $post->post_password,
+			'format'       => get_post_format( $post ) ?: null,
 			'address'      => get_permalink( $post ),
 			'image'        => (int) get_post_thumbnail_id( $post ),
 			'comments'     => 'open' === $post->comment_status,
@@ -182,7 +375,31 @@ final class Reader {
 			),
 			'seo'          => $seo,
 			'fields'       => $fields,
+			// Everything else WordPress and its plugins keep on the entry, as stored, for a later mapping to read.
+			'meta'         => array_diff_key( $meta, array_flip( self::HEAVY_META ) ),
 		);
+	}
+
+	/**
+	 * Meta as get_*_meta() gives it, each value unserialized.
+	 *
+	 * @param array<mixed> $stored
+	 * @return array<string, list<mixed>>
+	 */
+	private static function unserialized( array $stored ): array {
+		$meta = array();
+		foreach ( $stored as $key => $values ) {
+			$meta[ (string) $key ] = array_values(
+				array_map(
+					static function ( $value ) {
+						return is_string( $value ) ? maybe_unserialize( $value ) : $value;
+					},
+					(array) $values
+				)
+			);
+		}
+
+		return $meta;
 	}
 
 	/**
@@ -241,6 +458,7 @@ final class Reader {
 			)
 		);
 		$items = array();
+		$yoast = get_option( 'wpseo_taxonomy_meta' );
 		foreach ( is_array( $terms ) ? $terms : array() as $term ) {
 			$language = function_exists( 'pll_get_term_language' ) ? pll_get_term_language( $term->term_id, 'slug' ) : null;
 			$link     = get_term_link( $term );
@@ -252,6 +470,8 @@ final class Reader {
 				'description' => $term->description,
 				'language'    => is_string( $language ) ? $language : null,
 				'link'        => is_string( $link ) ? $link : null,
+				'meta'        => self::unserialized( (array) get_term_meta( $term->term_id ) ),
+				'seo'         => is_array( $yoast ) && is_array( $yoast[ $taxonomy ][ $term->term_id ] ?? null ) ? $yoast[ $taxonomy ][ $term->term_id ] : array(),
 			);
 		}
 
@@ -293,6 +513,8 @@ final class Reader {
 				'title'   => $post->post_title,
 				'caption' => $post->post_excerpt,
 				'date'    => self::utc( $post->post_date_gmt ),
+				'description' => $post->post_content,
+				'parent'  => (int) $post->post_parent,
 			);
 		}
 
@@ -322,6 +544,7 @@ final class Reader {
 				'post'    => (int) $comment->comment_post_ID,
 				'parent'  => (int) $comment->comment_parent,
 				'author'  => $comment->comment_author,
+				'user'    => (int) $comment->user_id,
 				'url'     => $comment->comment_author_url,
 				'date'    => self::utc( $comment->comment_date_gmt ),
 				'content' => $comment->comment_content,
@@ -427,6 +650,99 @@ final class Reader {
 		}
 
 		return self::page( array_slice( $all, ( $page - 1 ) * self::PER_PAGE, self::PER_PAGE + 1 ) );
+	}
+
+	/**
+	 * Users in id order, with their roles on this site. The password hash comes as WordPress keeps it (phpass, or
+	 * bcrypt from WordPress 6.8), for Lumos to check a first sign-in against and replace, and only over HTTPS.
+	 * Nothing else of a user's credentials or sessions is sent.
+	 *
+	 * @return array{items: list<array<string, mixed>>, more: bool}
+	 */
+	public static function users( int $page, bool $secure ): array {
+		$found = get_users(
+			array(
+				'orderby' => 'ID',
+				'order'   => 'ASC',
+				'number'  => self::PER_PAGE + 1,
+				'offset'  => ( $page - 1 ) * self::PER_PAGE,
+			)
+		);
+		$types = self::types();
+		$items = array();
+		foreach ( $found as $user ) {
+			$meta    = static function ( string $key ) use ( $user ) {
+				return get_user_meta( $user->ID, $key, true );
+			};
+			$local   = $meta( 'simple_local_avatar' );
+			$items[] = array(
+				'id'          => (int) $user->ID,
+				'login'       => $user->user_login,
+				'email'       => $user->user_email,
+				'name'        => $user->display_name,
+				'first_name'  => (string) $meta( 'first_name' ),
+				'last_name'   => (string) $meta( 'last_name' ),
+				'nickname'    => (string) $meta( 'nickname' ),
+				'description' => (string) $meta( 'description' ),
+				'locale'      => (string) $meta( 'locale' ),
+				'url'         => $user->user_url,
+				'registered'  => self::utc( $user->user_registered ),
+				'roles'       => array_values( (array) $user->roles ),
+				'posts'       => (int) count_user_posts( $user->ID, $types ),
+				'avatar'      => is_array( $local ) && isset( $local['media_id'] ) ? (int) $local['media_id'] : (int) $meta( 'wp_user_avatar' ),
+				'password'    => $secure ? $user->user_pass : null,
+			);
+		}
+
+		return self::page( $items );
+	}
+
+	/**
+	 * Elementor Pro's form submissions, in id order, with their values; never the sender's IP address or browser.
+	 *
+	 * @return array{items: list<array<string, mixed>>, more: bool}
+	 */
+	public static function submissions( int $page ): array {
+		global $wpdb;
+		$table = $wpdb->prefix . 'e_submissions';
+		if ( ! self::exists( $table ) || ! self::exists( $table . '_values' ) ) {
+			return self::page( array() );
+		}
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table name is the site's own prefix.
+				"SELECT id, post_id, element_id, form_name, referer, user_id, status, created_at_gmt FROM {$table} WHERE status <> 'trash' ORDER BY id LIMIT %d OFFSET %d",
+				self::PER_PAGE + 1,
+				( $page - 1 ) * self::PER_PAGE
+			),
+			ARRAY_A
+		);
+		$rows   = is_array( $rows ) ? $rows : array();
+		$values = array();
+		$ids    = array_map( 'intval', array_column( $rows, 'id' ) );
+		if ( array() !== $ids ) {
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table name is the site's own prefix and the ids are integers.
+			$found = $wpdb->get_results( "SELECT submission_id, `key`, value FROM {$table}_values WHERE submission_id IN (" . implode( ',', $ids ) . ') ORDER BY id', ARRAY_A );
+			foreach ( is_array( $found ) ? $found : array() as $value ) {
+				$values[ (int) $value['submission_id'] ][ (string) $value['key'] ] = (string) $value['value'];
+			}
+		}
+		$items = array();
+		foreach ( $rows as $row ) {
+			$items[] = array(
+				'id'      => (int) $row['id'],
+				'post'    => (int) $row['post_id'],
+				'element' => (string) $row['element_id'],
+				'form'    => (string) $row['form_name'],
+				'page'    => (string) $row['referer'],
+				'user'    => (int) $row['user_id'],
+				'status'  => (string) $row['status'],
+				'date'    => self::utc( (string) $row['created_at_gmt'] ),
+				'values'  => $values[ (int) $row['id'] ] ?? array(),
+			);
+		}
+
+		return self::page( $items );
 	}
 
 	/**
