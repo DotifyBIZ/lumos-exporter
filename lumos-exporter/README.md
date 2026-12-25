@@ -29,7 +29,7 @@ counting from 1.
 
 | Route | Answer |
 |---|---|
-| `manifest` | `site` (name, description, address, language, timezone, permalinks, front, icon, logo, theme, comments: open, registered; formats: date, time, week_starts; per_page, indexed, sticky, css, registration: open, role), `versions` (exporter, wordpress, php, plugins), `kit` (the active Elementor kit's id), `counts` (entries per post type), `media`, `users` (a count), `types` and `taxonomies` (label, singular, public, hierarchical, base, archive or types, taxonomies or count), `languages` (plugin, default, list), `active` (file, name, version of each active plugin), `options` (theme_mods, widgets: sidebars and settings, seo: Yoast's and Rank Math's site settings) |
+| `manifest` | `site` (name, description, address, language, timezone, permalinks, front, icon, logo, theme, comments: open, registered; formats: date, time, week_starts; per_page, indexed, sticky, css, registration: open, role), `versions` (exporter, wordpress, php, plugins), `kit` (the active Elementor kit's id), `counts` (entries per post type), `media`, `users` (a count), `types` and `taxonomies` (label, singular, public, hierarchical, base, archive or types, taxonomies or count), `languages` (plugin, default, list), `active` (file, name, version of each active plugin), `options` (theme_mods, widgets: sidebars and settings, scripts: head, body, foot from Insert Headers and Footers, seo: Yoast's and Rank Math's site settings) |
 | `entries?type=` | id, type, status, slug, parent, order, title, excerpt, content, date, modified, author, author_id, password (the entry's own, if it has one), format, address, image, comments (open or not), terms, template, language (code, translations), elementor (mode, version, data, settings, type, conditions, popup), seo, fields, meta (everything else stored on the entry) |
 | `terms?taxonomy=` | id, name, slug, parent, description, language, link, meta, seo (Yoast's) |
 | `media` | id, address, file, type, width, height, alt, title, caption, date, description, parent |
@@ -43,6 +43,6 @@ Dates are in UTC, as `Y-m-d H:i:s`, or null for a draft that was never dated.
 `entries` reads every status but trash, of every post type with an admin
 screen, Elementor's templates (`elementor_library`) among them, and ACF's
 field groups and fields, Contact Form 7's and WPForms' forms and Flamingo's
-messages. Settings keys that may hold a credential (passwords, secrets,
+messages, Polylang's string translations and WPCode's snippets. Settings keys that may hold a credential (passwords, secrets,
 tokens, API keys, licences) are never sent. Elementor data
 comes as WordPress stores it, for Lumos to convert.

@@ -34,8 +34,8 @@ final class Reader {
 		'woocommerce'              => 'WC_VERSION',
 	);
 
-	/** Post types without an admin screen of their own that hold what a site is made of: field and form definitions, messages. */
-	private const EXTRA_TYPES = array( 'acf-field-group', 'acf-field', 'wpcf7_contact_form', 'wpforms', 'flamingo_inbound' );
+	/** Post types without an admin screen of their own that hold what a site is made of: field and form definitions, messages, translated strings, code snippets. */
+	private const EXTRA_TYPES = array( 'acf-field-group', 'acf-field', 'wpcf7_contact_form', 'wpforms', 'flamingo_inbound', 'polylang_mo', 'wpcode' );
 
 	/** Meta sent in its own shape (elementor), or only the editor's bookkeeping: left out of an entry's raw meta. */
 	private const HEAVY_META = array( '_elementor_data', '_elementor_css', '_elementor_element_cache', '_elementor_page_assets', '_elementor_controls_usage', '_edit_lock', '_edit_last' );
@@ -107,6 +107,12 @@ final class Reader {
 			'options'    => array(
 				'theme_mods' => self::redact( get_theme_mods() ),
 				'widgets'    => self::redact( self::widgets() ),
+				// Code a plugin adds to every page's head or foot, such as an analytics tag (Insert Headers and Footers).
+				'scripts'    => array(
+					'head' => (string) get_option( 'ihaf_insert_header' ),
+					'body' => (string) get_option( 'ihaf_insert_body' ),
+					'foot' => (string) get_option( 'ihaf_insert_footer' ),
+				),
 				'seo'        => self::redact(
 					array(
 						'yoast_titles'      => get_option( 'wpseo_titles' ),
