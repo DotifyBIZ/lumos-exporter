@@ -11,7 +11,7 @@ defined( 'ABSPATH' ) || exit;
 final class Plugin {
 
 	/** Kept equal to the Version in the plugin header. */
-	public const VERSION = '1.1.1';
+	public const VERSION = '1.2.0';
 
 	/** The protocol of Lumos ADR 0004; a breaking change is a new version beside this one. */
 	public const API = 'lumos-export/v1';
