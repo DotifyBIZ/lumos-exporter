@@ -243,6 +243,7 @@ final class Reader {
 		$items = array();
 		foreach ( is_array( $terms ) ? $terms : array() as $term ) {
 			$language = function_exists( 'pll_get_term_language' ) ? pll_get_term_language( $term->term_id, 'slug' ) : null;
+			$link     = get_term_link( $term );
 			$items[]  = array(
 				'id'          => $term->term_id,
 				'name'        => $term->name,
@@ -250,6 +251,7 @@ final class Reader {
 				'parent'      => $term->parent,
 				'description' => $term->description,
 				'language'    => is_string( $language ) ? $language : null,
+				'link'        => is_string( $link ) ? $link : null,
 			);
 		}
 
