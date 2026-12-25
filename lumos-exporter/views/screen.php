@@ -16,7 +16,7 @@ $when = null === $expires ? '' : wp_date( get_option( 'date_format' ) . ' ' . ge
 ?>
 <div class="wrap">
 	<h1><?php esc_html_e( 'Lumos export', 'lumos-exporter' ); ?></h1>
-	<p><?php esc_html_e( 'A Lumos site reads this site with a token: its content, Elementor layouts, media, menus, SEO fields and redirects. Nothing here is changed.', 'lumos-exporter' ); ?></p>
+	<p><?php esc_html_e( 'A Lumos site reads this site with a token: its content, Elementor layouts, media, menus, SEO fields, redirects, form submissions and users with their password hashes. Nothing here is changed.', 'lumos-exporter' ); ?></p>
 
 	<?php if ( null !== $token ) : ?>
 	<div class="notice notice-success">
@@ -48,6 +48,12 @@ $when = null === $expires ? '' : wp_date( get_option( 'date_format' ) . ' ' . ge
 	<form method="post">
 		<?php wp_nonce_field( $slug ); ?>
 		<p>
+			<label for="lumos-days"><?php esc_html_e( 'Works for', 'lumos-exporter' ); ?></label>
+			<select id="lumos-days" name="lumos_days">
+				<option value="1"><?php esc_html_e( '1 day', 'lumos-exporter' ); ?></option>
+				<option value="7"><?php esc_html_e( '7 days', 'lumos-exporter' ); ?></option>
+				<option value="30"><?php esc_html_e( '30 days', 'lumos-exporter' ); ?></option>
+			</select>
 			<button class="button button-primary" type="submit" name="lumos_action" value="create">
 				<?php null === $expires ? esc_html_e( 'Create a token', 'lumos-exporter' ) : esc_html_e( 'Replace the token', 'lumos-exporter' ); ?>
 			</button>
