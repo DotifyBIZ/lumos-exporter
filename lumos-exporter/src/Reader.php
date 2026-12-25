@@ -58,6 +58,10 @@ final class Reader {
 				'icon'        => (int) get_option( 'site_icon' ),
 				'logo'        => (int) get_theme_mod( 'custom_logo' ),
 				'theme'       => get_stylesheet(),
+				'comments'    => array(
+					'open'       => 'open' === get_option( 'default_comment_status' ),
+					'registered' => (bool) get_option( 'comment_registration' ),
+				),
 			),
 			'versions' => array(
 				'exporter'  => Plugin::VERSION,
@@ -163,6 +167,7 @@ final class Reader {
 			'author'       => get_the_author_meta( 'display_name', (int) $post->post_author ),
 			'address'      => get_permalink( $post ),
 			'image'        => (int) get_post_thumbnail_id( $post ),
+			'comments'     => 'open' === $post->comment_status,
 			'terms'        => $terms,
 			'template'     => (string) $first( '_wp_page_template' ),
 			'language'     => self::language( $post ),
@@ -286,6 +291,38 @@ final class Reader {
 				'title'   => $post->post_title,
 				'caption' => $post->post_excerpt,
 				'date'    => self::utc( $post->post_date_gmt ),
+			);
+		}
+
+		return self::page( $items );
+	}
+
+	/**
+	 * Approved comments in id order, never pingbacks or trackbacks, and never the author's email or address.
+	 *
+	 * @return array{items: list<array<string, mixed>>, more: bool}
+	 */
+	public static function comments( int $page ): array {
+		$found = get_comments(
+			array(
+				'status'   => 'approve',
+				'type__in' => array( 'comment', '' ),
+				'orderby'  => 'comment_ID',
+				'order'    => 'ASC',
+				'number'   => self::PER_PAGE + 1,
+				'offset'   => ( $page - 1 ) * self::PER_PAGE,
+			)
+		);
+		$items = array();
+		foreach ( $found as $comment ) {
+			$items[] = array(
+				'id'      => (int) $comment->comment_ID,
+				'post'    => (int) $comment->comment_post_ID,
+				'parent'  => (int) $comment->comment_parent,
+				'author'  => $comment->comment_author,
+				'url'     => $comment->comment_author_url,
+				'date'    => self::utc( $comment->comment_date_gmt ),
+				'content' => $comment->comment_content,
 			);
 		}
 
