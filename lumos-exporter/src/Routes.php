@@ -58,6 +58,18 @@ final class Routes {
 			}
 		);
 		self::route(
+			'users',
+			static function ( \WP_REST_Request $request ) use ( $page ): array {
+				return Reader::users( $page( $request ), is_ssl() );
+			}
+		);
+		self::route(
+			'submissions',
+			static function ( \WP_REST_Request $request ) use ( $page ): array {
+				return Reader::submissions( $page( $request ) );
+			}
+		);
+		self::route(
 			'redirects',
 			static function ( \WP_REST_Request $request ) use ( $page ): array {
 				return Reader::redirects( $page( $request ) );
