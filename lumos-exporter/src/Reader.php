@@ -106,6 +106,8 @@ final class Reader {
 			'active'     => self::active_plugins(),
 			'options'    => array(
 				'theme_mods' => self::redact( get_theme_mods() ),
+				// The theme's own settings, where a theme keeps them outside its mods: its type, colours and header.
+				'theme'      => self::redact( self::theme_settings() ),
 				'widgets'    => self::redact( self::widgets() ),
 				// Code a plugin adds to every page's head or foot, such as an analytics tag (Insert Headers and Footers).
 				'scripts'    => array(
@@ -272,6 +274,33 @@ final class Reader {
 		}
 
 		return $kept;
+	}
+
+	/**
+	 * The active theme's own settings, by the option it keeps them in, with the theme's defaults for those it left
+	 * alone: GeneratePress and Astra store only what was changed. Nothing for a theme that keeps its settings in its
+	 * mods, which the manifest sends already.
+	 *
+	 * @return array<string, array<mixed>>
+	 */
+	private static function theme_settings(): array {
+		$settings = array();
+		if ( 'generatepress' === get_template() ) {
+			$defaults = array();
+			foreach ( array( 'generate_get_defaults', 'generate_get_color_defaults', 'generate_get_default_fonts' ) as $function ) {
+				if ( function_exists( $function ) ) {
+					$defaults = array_merge( $defaults, (array) call_user_func( $function ) );
+				}
+			}
+			$settings['generate_settings'] = array_merge( $defaults, (array) get_option( 'generate_settings', array() ) );
+		}
+		if ( 'astra' === get_template() ) {
+			$defaults = is_callable( array( 'Astra_Theme_Options', 'defaults' ) )
+				? (array) call_user_func( array( 'Astra_Theme_Options', 'defaults' ) ) : array();
+			$settings['astra-settings'] = array_merge( $defaults, (array) get_option( 'astra-settings', array() ) );
+		}
+
+		return $settings;
 	}
 
 	/**
