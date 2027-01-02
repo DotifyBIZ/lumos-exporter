@@ -407,12 +407,58 @@ final class Reader {
 				'type'       => $first( '_elementor_template_type' ),
 				'conditions' => $first( '_elementor_conditions' ),
 				'popup'      => $first( '_elementor_popup_display_settings' ),
+				// What each shortcode a text is filled with draws here: Lumos cannot run them.
+				'shortcodes' => is_array( $elementor ) ? self::shortcodes( $post, $elementor ) : array(),
 			),
 			'seo'          => $seo,
 			'fields'       => $fields,
 			// Everything else WordPress and its plugins keep on the entry, as stored, for a later mapping to read.
 			'meta'         => array_diff_key( $meta, array_flip( self::HEAVY_META ) ),
 		);
+	}
+
+	/**
+	 * The shortcodes an Elementor layout fills texts with (its Shortcode dynamic tag), each with what it draws on the
+	 * entry, as Elementor would draw it there.
+	 *
+	 * @param array<mixed> $elements
+	 * @return array<string, string>
+	 */
+	private static function shortcodes( \WP_Post $post, array $elements ): array {
+		$codes = array();
+		$walk  = static function ( $node ) use ( &$walk, &$codes ): void {
+			if ( ! is_array( $node ) ) {
+				return;
+			}
+			$tags = isset( $node['settings']['__dynamic__'] ) && is_array( $node['settings']['__dynamic__'] ) ? $node['settings']['__dynamic__'] : array();
+			foreach ( $tags as $tag ) {
+				if ( is_string( $tag ) && 1 === preg_match( '/name="shortcode" settings="([^"]*)"/', $tag, $found ) ) {
+					$options = json_decode( rawurldecode( $found[1] ), true );
+					$code    = is_array( $options ) && isset( $options['shortcode'] ) && is_string( $options['shortcode'] ) ? trim( $options['shortcode'] ) : '';
+					if ( '' !== $code ) {
+						$codes[ $code ] = '';
+					}
+				}
+			}
+			foreach ( isset( $node['elements'] ) && is_array( $node['elements'] ) ? $node['elements'] : array() as $child ) {
+				$walk( $child );
+			}
+		};
+		foreach ( $elements as $element ) {
+			$walk( $element );
+		}
+		if ( array() === $codes ) {
+			return array();
+		}
+		// The entry the shortcodes draw for, as WordPress sets it while it shows the entry; put back below.
+		$GLOBALS['post'] = $post;
+		setup_postdata( $post );
+		foreach ( array_keys( $codes ) as $code ) {
+			$codes[ $code ] = trim( (string) do_shortcode( $code ) );
+		}
+		wp_reset_postdata();
+
+		return $codes;
 	}
 
 	/**
